@@ -1,0 +1,6 @@
+{
+  "name": "Sketchy Tracker",
+  "description": "Personal counter-surveillance log that helps you spot repeat vehicle encounters using local on-device storage, camera capture, and interactive mapping.",
+  "requestFramePermissions": ["camera", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

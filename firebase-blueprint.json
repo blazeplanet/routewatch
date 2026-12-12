@@ -1,0 +1,347 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private user account root document for Sketchy Tracker cross-device sync.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 256
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "createdAt", "updatedAt"]
+    },
+    "VehicleProfileDoc": {
+      "title": "VehicleProfileDoc",
+      "description": "Grouped vehicle profile stored under a user's private Firestore subcollection.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "primaryPlate": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "plateVariants": {
+          "type": "array"
+        },
+        "color": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "type": {
+          "type": "string",
+          "enum": ["sedan", "SUV", "truck", "van", "motorcycle", "other"]
+        },
+        "makeModel": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "distinguishingFeatures": {
+          "type": "array"
+        },
+        "colorHex": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "matchConfidence": {
+          "type": "string",
+          "enum": ["high", "low"]
+        },
+        "isFlagged": {
+          "type": "boolean"
+        },
+        "flagReasons": {
+          "type": "array"
+        },
+        "distinctPlacesCount": {
+          "type": "number"
+        },
+        "distinctDaysCount": {
+          "type": "number"
+        },
+        "assessment": {
+          "type": "object"
+        },
+        "decisionTriage": {
+          "type": "object"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAtMs": {
+          "type": "number"
+        },
+        "updatedAtMs": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "label",
+        "color",
+        "type",
+        "colorHex",
+        "matchConfidence",
+        "isFlagged",
+        "distinctPlacesCount",
+        "distinctDaysCount",
+        "createdAtMs",
+        "updatedAtMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SightingDoc": {
+      "title": "SightingDoc",
+      "description": "Individual vehicle sighting with GPS coordinates and compressed JPEG thumbnail.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "profileId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "timestamp": {
+          "type": "number"
+        },
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        },
+        "accuracy": {
+          "type": "number"
+        },
+        "thumbnailDataUrl": {
+          "type": "string",
+          "maxLength": 90000
+        },
+        "plateText": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "plateConfidence": {
+          "type": "number"
+        },
+        "color": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "type": {
+          "type": "string",
+          "enum": ["sedan", "SUV", "truck", "van", "motorcycle", "other"]
+        },
+        "makeModel": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "distinguishingFeatures": {
+          "type": "array"
+        },
+        "matchConfidence": {
+          "type": "string",
+          "enum": ["high", "medium", "low"]
+        },
+        "matchReason": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "profileId",
+        "timestamp",
+        "lat",
+        "lng",
+        "accuracy",
+        "thumbnailDataUrl",
+        "plateConfidence",
+        "color",
+        "type",
+        "matchConfidence",
+        "matchReason",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LocationBreadcrumbDoc": {
+      "title": "LocationBreadcrumbDoc",
+      "description": "User location point used to render their own history heatmap.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "timestamp": {
+          "type": "number"
+        },
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        },
+        "accuracy": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "timestamp", "lat", "lng", "accuracy", "createdAt", "updatedAt"]
+    },
+    "UserSettingsDoc": {
+      "title": "UserSettingsDoc",
+      "description": "Synced user preferences for Sketchy Tracker.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "privacyNoticeAccepted": {
+          "type": "boolean"
+        },
+        "storeUserLocationHistory": {
+          "type": "boolean"
+        },
+        "showUserHeatmap": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "privacyNoticeAccepted",
+        "storeUserLocationHistory",
+        "showUserHeatmap",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private user account root document; only accessible by the owning user."
+    },
+    "/users/{userId}/profiles/{profileId}": {
+      "schema": { "$ref": "#/entities/VehicleProfileDoc" },
+      "description": "User's private grouped vehicle profiles."
+    },
+    "/users/{userId}/sightings/{sightingId}": {
+      "schema": { "$ref": "#/entities/SightingDoc" },
+      "description": "User's private vehicle sightings with compressed thumbnail images."
+    },
+    "/users/{userId}/locationHistory/{locationId}": {
+      "schema": { "$ref": "#/entities/LocationBreadcrumbDoc" },
+      "description": "User's private location breadcrumbs for heatmap rendering."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/UserSettingsDoc" },
+      "description": "User's private app preferences."
+    }
+  }
+}

@@ -1,0 +1,315 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function hasValidParentUser(userId) {
+      return existsAfter(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function isValidStringList(listVal, maxLen) {
+      return listVal is list
+        && listVal.size() <= maxLen
+        && (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= 160));
+    }
+
+    function isValidAssessmentMap(m) {
+      return m is map
+        && m.keys().hasAll(['confidenceLevel', 'summary', 'updatedAt', 'sightingCountAtAssessment'])
+        && m.keys().hasOnly(['confidenceLevel', 'summary', 'updatedAt', 'sightingCountAtAssessment'])
+        && m.confidenceLevel in ['Likely coincidence', 'Worth noting', 'Strong repeat pattern']
+        && m.summary is string && m.summary.size() <= 2000
+        && m.updatedAt is number
+        && m.sightingCountAtAssessment is number && m.sightingCountAtAssessment >= 0;
+    }
+
+    function isValidDecisionTriageMap(m) {
+      return m is map
+        && m.keys().hasAll([
+          'priorityTier', 'priorityConfidence', 'patternScore', 'normalizedScore',
+          'patternLabel', 'distinctCorridorProb', 'needsManualVerifyProb',
+          'updatedAt', 'sightingCountAtTriage'
+        ])
+        && m.keys().hasOnly([
+          'priorityTier', 'priorityConfidence', 'patternScore', 'normalizedScore',
+          'patternLabel', 'distinctCorridorProb', 'needsManualVerifyProb',
+          'updatedAt', 'sightingCountAtTriage'
+        ])
+        && m.priorityTier in ['high_attention', 'moderate_review', 'routine_coincidence']
+        && m.priorityConfidence is number && m.priorityConfidence >= 0 && m.priorityConfidence <= 1
+        && m.patternScore is number && m.patternScore >= 0 && m.patternScore <= 3
+        && m.normalizedScore is number && m.normalizedScore >= 0 && m.normalizedScore <= 1
+        && m.patternLabel is string && m.patternLabel.size() <= 300
+        && m.distinctCorridorProb is number && m.distinctCorridorProb >= 0 && m.distinctCorridorProb <= 1
+        && m.needsManualVerifyProb is number && m.needsManualVerifyProb >= 0 && m.needsManualVerifyProb <= 1
+        && m.updatedAt is number
+        && m.sightingCountAtTriage is number && m.sightingCountAtTriage >= 0;
+    }
+
+    function isValidUserDoc(data, userId) {
+      return data.keys().hasAll(['uid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && (!('email' in data) || data.email == null || (data.email is string && data.email.size() <= 256))
+        && (!('displayName' in data) || data.displayName == null || (data.displayName is string && data.displayName.size() <= 120))
+        && (!('photoURL' in data) || data.photoURL == null || (data.photoURL is string && data.photoURL.size() <= 512))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProfileDoc(data, userId, profileId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'label', 'color', 'type', 'colorHex',
+          'matchConfidence', 'isFlagged', 'distinctPlacesCount',
+          'distinctDaysCount', 'createdAtMs', 'updatedAtMs',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'label', 'primaryPlate', 'plateVariants',
+          'color', 'type', 'makeModel', 'distinguishingFeatures',
+          'colorHex', 'matchConfidence', 'isFlagged', 'flagReasons',
+          'distinctPlacesCount', 'distinctDaysCount', 'assessment',
+          'decisionTriage', 'notes', 'createdAtMs', 'updatedAtMs',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id == profileId
+        && isValidId(data.id)
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 120
+        && (!('primaryPlate' in data) || data.primaryPlate == null || (data.primaryPlate is string && data.primaryPlate.size() <= 24))
+        && (!('plateVariants' in data) || isValidStringList(data.plateVariants, 20))
+        && data.color is string && data.color.size() >= 1 && data.color.size() <= 60
+        && data.type in ['sedan', 'SUV', 'truck', 'van', 'motorcycle', 'other']
+        && (!('makeModel' in data) || data.makeModel == null || (data.makeModel is string && data.makeModel.size() <= 120))
+        && (!('distinguishingFeatures' in data) || isValidStringList(data.distinguishingFeatures, 25))
+        && data.colorHex is string && data.colorHex.size() >= 4 && data.colorHex.size() <= 16
+        && data.matchConfidence in ['high', 'low']
+        && data.isFlagged is bool
+        && (!('flagReasons' in data) || isValidStringList(data.flagReasons, 10))
+        && data.distinctPlacesCount is number && data.distinctPlacesCount >= 0 && data.distinctPlacesCount <= 100000
+        && data.distinctDaysCount is number && data.distinctDaysCount >= 0 && data.distinctDaysCount <= 100000
+        && (!('assessment' in data) || data.assessment == null || isValidAssessmentMap(data.assessment))
+        && (!('decisionTriage' in data) || data.decisionTriage == null || isValidDecisionTriageMap(data.decisionTriage))
+        && (!('notes' in data) || data.notes == null || (data.notes is string && data.notes.size() <= 1000))
+        && data.createdAtMs is number
+        && data.updatedAtMs is number
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSightingDoc(data, userId, sightingId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'profileId', 'timestamp', 'lat', 'lng', 'accuracy',
+          'thumbnailDataUrl', 'plateConfidence', 'color', 'type',
+          'matchConfidence', 'matchReason', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'profileId', 'timestamp', 'lat', 'lng', 'accuracy',
+          'thumbnailDataUrl', 'plateText', 'plateConfidence', 'color', 'type',
+          'makeModel', 'distinguishingFeatures', 'matchConfidence',
+          'matchReason', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.id == sightingId
+        && isValidId(data.id)
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && isValidId(data.profileId)
+        && data.timestamp is number
+        && data.lat is number && data.lat >= -90 && data.lat <= 90
+        && data.lng is number && data.lng >= -180 && data.lng <= 180
+        && data.accuracy is number && data.accuracy >= 0 && data.accuracy <= 100000
+        && data.thumbnailDataUrl is string && data.thumbnailDataUrl.size() <= 90000
+        && (!('plateText' in data) || data.plateText == null || (data.plateText is string && data.plateText.size() <= 24))
+        && data.plateConfidence is number && data.plateConfidence >= 0 && data.plateConfidence <= 1
+        && data.color is string && data.color.size() >= 1 && data.color.size() <= 60
+        && data.type in ['sedan', 'SUV', 'truck', 'van', 'motorcycle', 'other']
+        && (!('makeModel' in data) || data.makeModel == null || (data.makeModel is string && data.makeModel.size() <= 120))
+        && (!('distinguishingFeatures' in data) || isValidStringList(data.distinguishingFeatures, 25))
+        && data.matchConfidence in ['high', 'medium', 'low']
+        && data.matchReason is string && data.matchReason.size() <= 300
+        && (!('notes' in data) || data.notes == null || (data.notes is string && data.notes.size() <= 1000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLocationDoc(data, userId, locationId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'timestamp', 'lat', 'lng', 'accuracy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'timestamp', 'lat', 'lng', 'accuracy', 'createdAt', 'updatedAt'
+        ])
+        && data.id == locationId
+        && isValidId(data.id)
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.timestamp is number
+        && data.lat is number && data.lat >= -90 && data.lat <= 90
+        && data.lng is number && data.lng >= -180 && data.lng <= 180
+        && data.accuracy is number && data.accuracy >= 0 && data.accuracy <= 100000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSettingsDoc(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'privacyNoticeAccepted', 'storeUserLocationHistory',
+          'showUserHeatmap', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'privacyNoticeAccepted', 'storeUserLocationHistory',
+          'showUserHeatmap', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.privacyNoticeAccepted is bool
+        && data.storeUserLocationHistory is bool
+        && data.showUserHeatmap is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserDoc(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserDoc(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'photoURL', 'updatedAt']);
+      allow delete: if isValidId(userId) && isVerifiedOwner(userId);
+
+      match /profiles/{profileId} {
+        allow get: if isValidId(userId) && isValidId(profileId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(profileId)
+          && isVerifiedOwner(userId)
+          && isValidProfileDoc(incoming(), userId, profileId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasValidParentUser(userId);
+        allow update: if isValidId(userId)
+          && isValidId(profileId)
+          && isVerifiedOwner(userId)
+          && isValidProfileDoc(incoming(), userId, profileId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().createdAtMs == existing().createdAtMs
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'label', 'primaryPlate', 'plateVariants', 'color', 'type',
+            'makeModel', 'distinguishingFeatures', 'colorHex', 'matchConfidence',
+            'isFlagged', 'flagReasons', 'distinctPlacesCount', 'distinctDaysCount',
+            'assessment', 'decisionTriage', 'notes', 'updatedAtMs', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(profileId) && isVerifiedOwner(userId);
+      }
+
+      match /sightings/{sightingId} {
+        allow get: if isValidId(userId) && isValidId(sightingId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(sightingId)
+          && isVerifiedOwner(userId)
+          && isValidSightingDoc(incoming(), userId, sightingId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasValidParentUser(userId);
+        allow update: if isValidId(userId)
+          && isValidId(sightingId)
+          && isVerifiedOwner(userId)
+          && isValidSightingDoc(incoming(), userId, sightingId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'profileId', 'matchConfidence', 'matchReason', 'notes', 'thumbnailDataUrl', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(sightingId) && isVerifiedOwner(userId);
+      }
+
+      match /locationHistory/{locationId} {
+        allow get: if isValidId(userId) && isValidId(locationId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(locationId)
+          && isVerifiedOwner(userId)
+          && isValidLocationDoc(incoming(), userId, locationId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasValidParentUser(userId);
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(locationId) && isVerifiedOwner(userId);
+      }
+
+      match /settings/{settingId} {
+        allow get: if isValidId(userId) && isValidId(settingId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(settingId)
+          && settingId == 'app'
+          && isVerifiedOwner(userId)
+          && isValidSettingsDoc(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasValidParentUser(userId);
+        allow update: if isValidId(userId)
+          && isValidId(settingId)
+          && settingId == 'app'
+          && isVerifiedOwner(userId)
+          && isValidSettingsDoc(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'privacyNoticeAccepted', 'storeUserLocationHistory', 'showUserHeatmap', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(settingId) && isVerifiedOwner(userId);
+      }
+    }
+  }
+}
